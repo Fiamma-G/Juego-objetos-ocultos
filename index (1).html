@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Encuentra las herramientas 🔍</title>
+  <style>
+    /* ═══════════════════════════════════════════
+       TOKENS — Maker's bench aesthetic:
+       deep steel bg · amber heat accent · cyan LED success
+    ═══════════════════════════════════════════ */
+    :root {
+      --bg:        #0e1620;
+      --surface:   #172030;
+      --surface2:  #1e293b;
+      --border:    #2a3f58;
+      --accent:    #f97316;   /* soldering-iron amber */
+      --success:   #22d3a1;   /* LED cyan-green       */
+      --danger:    #f43f5e;
+      --text:      #cbd5e1;
+      --muted:     #64748b;
+      --radius:    10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ─── Header ─────────────────────────────── */
+    #hdr {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    #hdr-title {
+      flex: 1;
+      font-size: clamp(12px, 2.4vw, 18px);
+      font-weight: 800;
+      letter-spacing: -.3px;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #hdr-title span { color: var(--text); font-weight: 400; }
+    #counter {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+      transition: border-color .3s;
+    }
+    #counter.complete { border-color: var(--success); color: var(--success); }
+    #btn-restart {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background .15s, border-color .15s;
+    }
+    #btn-restart:hover { background: var(--border); border-color: var(--accent); }
+
+    /* ─── Main layout ─────────────────────────── */
+    #main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 12px;
+      gap: 16px;
+    }
+
+    /* ─── Scene ───────────────────────────────── */
+    #scene-wrap {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 0 0 2px var(--border), 0 8px 32px rgba(0,0,0,.6);
+      cursor: crosshair;
+      touch-action: none;
+      user-select: none;
+      transition: box-shadow .3s;
+    }
+    #scene-wrap.editor-on { box-shadow: 0 0 0 2px var(--danger), 0 8px 32px rgba(0,0,0,.6); }
+    #scene-img {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100svh - 230px);
+      max-height: calc(100vh  - 230px); /* fallback */
+      width: auto;
+      height: auto;
+      pointer-events: none;
+      border-radius: var(--radius);
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: var(--radius);
+    }
+
+    /* ─── Object cards panel ──────────────────── */
+    #panel { width: 100%; max-width: 740px; }
+    #panel-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    #cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 8px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 88px;
+      transition: border-color .35s, opacity .35s, transform .2s;
+    }
+    .card:hover { transform: translateY(-2px); }
+    .card.found {
+      border-color: var(--success);
+      opacity: .5;
+    }
+    .card.found .card-label { text-decoration: line-through; color: var(--success); }
+    .card-thumb {
+      width: 72px;
+      height: 54px;
+      border-radius: 5px;
+      overflow: hidden;
+      background-image: url('./escena1.jpeg');
+      background-repeat: no-repeat;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .card-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    /* ─── Victory overlay ─────────────────────── */
+    #victory {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,16,26,.92);
+      z-index: 200;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      text-align: center;
+      padding: 24px;
+      backdrop-filter: blur(6px);
+    }
+    #victory.on { display: flex; }
+    #victory .emo { font-size: 60px; animation: float 1.4s ease-in-out infinite alternate; }
+    @keyframes float { to { transform: translateY(-12px) rotate(5deg); } }
+    #victory h2 {
+      font-size: clamp(26px, 5vw, 44px);
+      font-weight: 800;
+      color: var(--success);
+      letter-spacing: -1px;
+    }
+    #victory p { color: var(--muted); font-size: 15px; }
+    #btn-again {
+      background: var(--success);
+      color: #0a1a14;
+      border: none;
+      padding: 14px 40px;
+      border-radius: 25px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+      box-shadow: 0 4px 20px rgba(34,211,161,.35);
+    }
+    #btn-again:hover { transform: scale(1.06); box-shadow: 0 6px 28px rgba(34,211,161,.5); }
+
+    /* ─── Editor ──────────────────────────────── */
+    #editor-toggle {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 100;
+      background: rgba(23,32,48,.95);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all .2s;
+    }
+    #editor-toggle.on {
+      background: rgba(244,63,94,.9);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    #editor-panel {
+      display: none;
+      position: fixed;
+      bottom: 54px;
+      right: 14px;
+      z-index: 100;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      width: 294px;
+      font-size: 11px;
+      box-shadow: 0 10px 32px rgba(0,0,0,.6);
+    }
+    #editor-panel.on { display: block; }
+    #editor-panel h3 {
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    #editor-panel p {
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    #editor-out {
+      background: #07101c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: 'Courier New', monospace;
+      font-size: 10.5px;
+      color: var(--success);
+      white-space: pre;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    #btn-copy {
+      margin-top: 10px;
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background .15s;
+    }
+    #btn-copy:hover { background: var(--border); }
+
+    /* ─── Responsive ──────────────────────────── */
+    @media (max-width: 480px) {
+      .card { width: 76px; }
+      .card-thumb { width: 60px; height: 46px; }
+      #scene-img { max-height: calc(100svh - 260px); max-height: calc(100vh - 260px); }
+      #editor-panel { width: calc(100vw - 28px); right: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════ Header ══════ -->
+<div id="hdr">
+  <div id="hdr-title">🔍 Encuentra <span>las herramientas</span></div>
+  <div id="counter">0 / 6</div>
+  <button id="btn-restart">↺ Reiniciar</button>
+</div>
+
+<!-- ══════ Main ══════ -->
+<div id="main">
+  <div id="scene-wrap">
+    <img id="scene-img" src="./escena1.jpeg" alt="Taller con herramientas">
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <div id="panel">
+    <div id="panel-label">Objetos a encontrar</div>
+    <div id="cards"></div>
+  </div>
+</div>
+
+<!-- ══════ Victory ══════ -->
+<div id="victory">
+  <div class="emo">🎉</div>
+  <h2>¡Lo lograste!</h2>
+  <p>Encontraste todas las herramientas del taller.</p>
+  <button id="btn-again">▶ Jugar de nuevo</button>
+</div>
+
+<!-- ══════ Editor ══════ -->
+<button id="editor-toggle">⚙ Modo Editor</button>
+<div id="editor-panel">
+  <h3>🛠 Editor de zonas</h3>
+  <p>Haz clic y arrastra sobre la imagen para definir la zona de un objeto. Se generará el JSON listo para copiar.</p>
+  <div id="editor-out">[ Dibuja un rectángulo en la imagen ]</div>
+  <button id="btn-copy">📋 Copiar JSON al portapapeles</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  OBJETOS DEL JUEGO
+//  Coordenadas en % respecto al tamaño real de la imagen.
+//  Ajustadas analizando escena1.jpeg (banco de taller).
+//  Usa el Modo Editor para refinar cualquier zona.
+// ═══════════════════════════════════════════════════════════════
+const OBJECTS = [
+  {
+    id: 'pinzas',
+    name: 'Pinzas',
+    // Alicates de punta fina con mangos rojos — centro de la imagen
+    x: 37.0, y: 43.5, w: 20.0, h: 14.0,
+  },
+  {
+    id: 'estano',
+    name: 'Rollo de estaño',
+    // Carrete azul de hilo de soldadura — centro-izquierda
+    x: 21.0, y: 26.0, w: 16.0, h: 12.0,
+  },
+  {
+    id: 'soldador',
+    name: 'Soldador',
+    // Soldador en su soporte naranja — zona superior-derecha
+    x: 59.5, y: 14.0, w: 15.0, h: 24.0,
+  },
+  {
+    id: 'allen',
+    name: 'Llave Allen',
+    // Llave hexagonal en L de color negro — izquierda-centro
+    x: 10.0, y: 44.0, w: 16.0, h: 18.5,
+  },
+  {
+    id: 'multimetro',
+    name: 'Multímetro',
+    // Multímetro digital azul con sondas — zona inferior
+    x: 18.0, y: 83.0, w: 50.0, h: 15.5,
+  },
+  {
+    id: 'enchufe',
+    name: 'Enchufe',
+    // Conector eléctrico blanco de dos pines — centro-derecha
+    x: 49.5, y: 68.0, w: 17.0, h: 15.0,
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  ESTADO
+// ═══════════════════════════════════════════════════════════════
+let found        = new Set();
+let editorActive = false;
+let editorDrag   = false;
+let dragStart    = null;   // { x, y } in canvas px
+let dragCurr     = null;
+let animations   = [];
+let rafRunning   = false;
+let audioCtx     = null;
+
+// ═══════════════════════════════════════════════════════════════
+//  DOM
+// ═══════════════════════════════════════════════════════════════
+const img      = document.getElementById('scene-img');
+const wrap     = document.getElementById('scene-wrap');
+const canvas   = document.getElementById('overlay');
+const ctx      = canvas.getContext('2d');
+const cardsEl  = document.getElementById('cards');
+const counterEl= document.getElementById('counter');
+const victoryEl= document.getElementById('victory');
+const etoggle  = document.getElementById('editor-toggle');
+const epanel   = document.getElementById('editor-panel');
+const eout     = document.getElementById('editor-out');
+
+// ═══════════════════════════════════════════════════════════════
+//  AUDIO (Web Audio API — sin archivos externos)
+// ═══════════════════════════════════════════════════════════════
+function getAC() {
+  if (!audioCtx)
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playSuccess() {
+  try {
+    const ac = getAC();
+    // Three ascending tones: C5 → E5 → G5
+    [[523.25, 0], [659.25, .13], [783.99, .26]].forEach(([freq, when]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.connect(g); g.connect(ac.destination);
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.22, ac.currentTime + when);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + when + .35);
+      o.start(ac.currentTime + when);
+      o.stop(ac.currentTime  + when + .36);
+    });
+  } catch(e) {}
+}
+
+function playError() {
+  try {
+    const ac = getAC();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(140, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(80, ac.currentTime + .18);
+    g.gain.setValueAtTime(0.1, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + .22);
+    o.start(ac.currentTime);
+    o.stop(ac.currentTime + .23);
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INICIALIZAR / REINICIAR
+// ═══════════════════════════════════════════════════════════════
+function init() {
+  found.clear();
+  animations = [];
+  victoryEl.classList.remove('on');
+  counterEl.classList.remove('complete');
+  counterEl.textContent = `0 / ${OBJECTS.length}`;
+  buildCards();
+  resizeCanvas();
+  if (!rafRunning) startLoop();
+}
+
+// Image load hook (handles both cold load and cached load)
+function onImgReady() {
+  buildThumbs();
+  resizeCanvas();
+  if (!rafRunning) startLoop();
+}
+img.addEventListener('load', onImgReady);
+if (img.complete && img.naturalWidth > 0) onImgReady();
+
+window.addEventListener('resize', () => { resizeCanvas(); buildThumbs(); });
+
+// ═══════════════════════════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════════════════════════
+function resizeCanvas() {
+  if (!img.clientWidth) return;
+  canvas.width  = img.clientWidth;
+  canvas.height = img.clientHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER LOOP
+// ═══════════════════════════════════════════════════════════════
+function startLoop() {
+  rafRunning = true;
+  (function loop() {
+    renderFrame();
+    requestAnimationFrame(loop);
+  })();
+}
+
+function renderFrame() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!W || !H) return;
+
+  const now = performance.now();
+
+  // ── Animations ──────────────────────────────
+  animations = animations.filter(a => {
+    const t = Math.min(1, (now - a.t0) / a.dur);
+    a.draw(ctx, t, W, H);
+    return t < 1;
+  });
+
+  // ── Editor overlays ─────────────────────────
+  if (editorActive) {
+    ctx.save();
+    OBJECTS.forEach(o => {
+      const x = o.x/100*W, y = o.y/100*H, w = o.w/100*W, h = o.h/100*H;
+      ctx.setLineDash([6, 3]);
+      ctx.strokeStyle = found.has(o.id) ? 'rgba(34,211,161,.8)' : 'rgba(249,115,22,.9)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+      // Semi-transparent fill
+      ctx.fillStyle = found.has(o.id) ? 'rgba(34,211,161,.08)' : 'rgba(249,115,22,.08)';
+      ctx.fillRect(x, y, w, h);
+      // Label
+      ctx.fillStyle = found.has(o.id) ? '#22d3a1' : '#f97316';
+      ctx.font = 'bold 11px system-ui';
+      const lx = x + 3, ly = y < 15 ? y + h + 12 : y - 4;
+      ctx.fillText(o.name, lx, ly);
+    });
+
+    // Current drag rectangle (live preview)
+    if (editorDrag && dragStart && dragCurr) {
+      const rx = Math.min(dragStart.x, dragCurr.x);
+      const ry = Math.min(dragStart.y, dragCurr.y);
+      const rw = Math.abs(dragCurr.x - dragStart.x);
+      const rh = Math.abs(dragCurr.y - dragStart.y);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.fillStyle = 'rgba(244,63,94,.1)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+      // Live percentage readout
+      const pxStr = `x:${(rx/W*100).toFixed(1)} y:${(ry/H*100).toFixed(1)} w:${(rw/W*100).toFixed(1)} h:${(rh/H*100).toFixed(1)}`;
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(pxStr, rx, Math.max(10, ry - 4));
+    }
+    ctx.restore();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CARDS
+// ═══════════════════════════════════════════════════════════════
+function buildCards() {
+  cardsEl.innerHTML = '';
+  OBJECTS.forEach(o => {
+    const card  = document.createElement('div');
+    card.className = 'card' + (found.has(o.id) ? ' found' : '');
+    card.id = 'card-' + o.id;
+
+    const thumb = document.createElement('div');
+    thumb.className = 'card-thumb';
+    thumb.id = 'thumb-' + o.id;
+
+    const label = document.createElement('div');
+    label.className = 'card-label';
+    label.textContent = o.name;
+
+    card.append(thumb, label);
+    cardsEl.appendChild(card);
+  });
+  buildThumbs();
+}
+
+function buildThumbs() {
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  if (!nw || !nh) return;
+  OBJECTS.forEach(o => {
+    const el = document.getElementById('thumb-' + o.id);
+    if (!el) return;
+    const TW = el.offsetWidth  || 72;
+    const TH = el.offsetHeight || 54;
+    // Region in natural pixels
+    const rw = o.w / 100 * nw;
+    const rh = o.h / 100 * nh;
+    // Scale so region fills thumbnail (cover)
+    const scale = Math.min(TW / rw, TH / rh);
+    const bgW = Math.round(nw * scale);
+    const bgH = Math.round(nh * scale);
+    const bgX = -Math.round(o.x / 100 * nw * scale);
+    const bgY = -Math.round(o.y / 100 * nh * scale);
+    el.style.backgroundSize     = `${bgW}px ${bgH}px`;
+    el.style.backgroundPosition = `${bgX}px ${bgY}px`;
+  });
+}
+
+function updateCounter() {
+  counterEl.textContent = `${found.size} / ${OBJECTS.length}`;
+  if (found.size === OBJECTS.length)
+    counterEl.classList.add('complete');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  POINTER — coordinate helper
+//  Returns click position as percentage of image, clamped 0–100
+// ═══════════════════════════════════════════════════════════════
+function ptFromEvent(e) {
+  const r  = img.getBoundingClientRect();
+  const cx = Math.max(0, Math.min(r.width,  e.clientX - r.left));
+  const cy = Math.max(0, Math.min(r.height, e.clientY - r.top));
+  return {
+    px: cx / r.width  * 100,
+    py: cy / r.height * 100,
+    cx,          // canvas pixels
+    cy,
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GAME CLICK LOGIC
+// ═══════════════════════════════════════════════════════════════
+function handleClick(px, py) {
+  for (const o of OBJECTS) {
+    if (found.has(o.id)) continue;
+    if (px >= o.x && px <= o.x + o.w &&
+        py >= o.y && py <= o.y + o.h) {
+      // ✅ HIT
+      found.add(o.id);
+      document.getElementById('card-' + o.id)?.classList.add('found');
+      updateCounter();
+      spawnHit(px, py);
+      playSuccess();
+      if (found.size === OBJECTS.length) {
+        setTimeout(() => victoryEl.classList.add('on'), 950);
+      }
+      return;
+    }
+  }
+  // ❌ MISS
+  spawnMiss(px, py);
+  playError();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  POINTER EVENTS (unified mouse + touch via Pointer Events API)
+// ═══════════════════════════════════════════════════════════════
+let pointerDownPt = null;
+let didDrag = false;
+
+wrap.addEventListener('pointerdown', e => {
+  if (e.button && e.button !== 0) return; // only primary button
+  e.preventDefault();
+  wrap.setPointerCapture(e.pointerId);
+  const p = ptFromEvent(e);
+  pointerDownPt = p;
+  didDrag = false;
+
+  if (editorActive) {
+    editorDrag = true;
+    dragStart  = { x: p.cx, y: p.cy };
+    dragCurr   = { x: p.cx, y: p.cy };
+  }
+}, { passive: false });
+
+wrap.addEventListener('pointermove', e => {
+  if (!editorActive || !editorDrag) return;
+  e.preventDefault();
+  const p = ptFromEvent(e);
+  dragCurr = { x: p.cx, y: p.cy };
+  didDrag = true;
+}, { passive: false });
+
+wrap.addEventListener('pointerup', e => {
+  e.preventDefault();
+  const p = ptFromEvent(e);
+
+  if (editorActive) {
+    if (editorDrag && dragStart) {
+      const W = canvas.width, H = canvas.height;
+      const rx = Math.min(dragStart.x, p.cx);
+      const ry = Math.min(dragStart.y, p.cy);
+      const rw = Math.abs(p.cx - dragStart.x);
+      const rh = Math.abs(p.cy - dragStart.y);
+      if (rw > 5 && rh > 5 && W > 0 && H > 0) {
+        const json = JSON.stringify({
+          id:   'objeto_nuevo',
+          name: 'Nombre del objeto',
+          x: parseFloat((rx / W * 100).toFixed(1)),
+          y: parseFloat((ry / H * 100).toFixed(1)),
+          w: parseFloat((rw / W * 100).toFixed(1)),
+          h: parseFloat((rh / H * 100).toFixed(1)),
+        }, null, 2);
+        eout.textContent = json;
+      }
+    }
+    editorDrag = false; dragStart = null; dragCurr = null;
+    return;
+  }
+
+  // Game click (only on release without significant drag)
+  if (pointerDownPt && !didDrag) {
+    // Resume AudioContext if suspended (browser policy)
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    handleClick(p.px, p.py);
+  }
+  pointerDownPt = null;
+}, { passive: false });
+
+wrap.addEventListener('pointermove', e => {
+  if (editorActive) return; // handled above
+  if (pointerDownPt) {
+    // Track if user dragged (> 8px)
+    const p = ptFromEvent(e);
+    const dx = p.cx - pointerDownPt.cx, dy = p.cy - pointerDownPt.cy;
+    if (Math.sqrt(dx*dx + dy*dy) > 8) didDrag = true;
+  }
+}, { passive: true });
+
+// ═══════════════════════════════════════════════════════════════
+//  ANIMATIONS
+// ═══════════════════════════════════════════════════════════════
+function spawnHit(px, py) {
+  animations.push({
+    t0: performance.now(), dur: 900,
+    draw(ctx, t, W, H) {
+      const x = px/100*W, y = py/100*H;
+      ctx.save();
+      // Expanding ring
+      const r  = 14 + t * 36;
+      const a  = 1 - t;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(34,211,161,${a})`;
+      ctx.lineWidth   = 3;
+      ctx.stroke();
+      // Second ring, offset phase
+      const r2 = 8 + t * 48;
+      ctx.beginPath();
+      ctx.arc(x, y, r2, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(34,211,161,${a * .4})`;
+      ctx.lineWidth   = 1.5;
+      ctx.stroke();
+      // Filled center dot
+      ctx.beginPath();
+      ctx.arc(x, y, 7 * (1 - t*.8), 0, Math.PI*2);
+      ctx.fillStyle = `rgba(34,211,161,${a * .85})`;
+      ctx.fill();
+      // Tick mark (visible in first half)
+      if (t < .55) {
+        const ta = 1 - t / .55;
+        ctx.strokeStyle = `rgba(255,255,255,${ta})`;
+        ctx.lineWidth   = 2.5;
+        ctx.lineCap     = 'round';
+        ctx.lineJoin    = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - 7, y + 1);
+        ctx.lineTo(x - 2, y + 7);
+        ctx.lineTo(x + 8, y - 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+}
+
+function spawnMiss(px, py) {
+  animations.push({
+    t0: performance.now(), dur: 450,
+    draw(ctx, t, W, H) {
+      const x = px/100*W, y = py/100*H;
+      const a = 1 - t;
+      const s = 11 + t * 6;
+      ctx.save();
+      ctx.strokeStyle = `rgba(244,63,94,${a})`;
+      ctx.lineWidth   = 2.5;
+      ctx.lineCap     = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x-s, y-s); ctx.lineTo(x+s, y+s);
+      ctx.moveTo(x+s, y-s); ctx.lineTo(x-s, y+s);
+      ctx.stroke();
+      // Fading circle around the X
+      ctx.beginPath();
+      ctx.arc(x, y, s * 1.4, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(244,63,94,${a * .4})`;
+      ctx.lineWidth   = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  EDITOR TOGGLE
+// ═══════════════════════════════════════════════════════════════
+etoggle.addEventListener('click', () => {
+  editorActive = !editorActive;
+  etoggle.classList.toggle('on', editorActive);
+  epanel.classList.toggle('on',  editorActive);
+  wrap.classList.toggle('editor-on', editorActive);
+  etoggle.textContent = editorActive ? '✖ Salir del Editor' : '⚙ Modo Editor';
+});
+
+document.getElementById('btn-copy').addEventListener('click', () => {
+  const text = eout.textContent;
+  if (!text || text.startsWith('[')) return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text)
+      .then(() => alert('¡JSON copiado al portapapeles!'))
+      .catch(() => fallbackCopy(text));
+  } else fallbackCopy(text);
+});
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); alert('¡JSON copiado!'); }
+  catch(e) { alert('No se pudo copiar automáticamente. Selecciona el texto manualmente.'); }
+  document.body.removeChild(ta);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BOTONES GLOBALES
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('btn-restart').addEventListener('click', init);
+document.getElementById('btn-again').addEventListener('click',   init);
+
+// ═══════════════════════════════════════════════════════════════
+//  START
+// ═══════════════════════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
